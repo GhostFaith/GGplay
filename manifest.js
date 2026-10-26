@@ -2,7 +2,7 @@
 
 const manifest = {
   id: 'community.ggplay.streams',
-  version: '1.0.0',
+  version: '1.0.1',
   name: 'GGplay',
   description: 'GGplay: High-speed direct HTTP & HLS streams for movies and series with 4K UHD and 1080p support.',
   logo: 'https://ggplay-gf.vercel.app/logo.png',

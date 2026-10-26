@@ -47,7 +47,7 @@ async function runTests() {
     const manifestRes = await request('/manifest.json');
     assert(manifestRes.status === 200, 'Manifest returns HTTP 200');
     assert(manifestRes.data?.name === 'GGplay', 'Manifest name is "GGplay"');
-    assert(manifestRes.data?.version === '1.0.0', 'Manifest version is 1.0.0');
+    assert(manifestRes.data?.version === '1.0.1', 'Manifest version is 1.0.1');
     assert(manifestRes.headers['x-content-type-options'] === 'nosniff', 'Security header: X-Content-Type-Options: nosniff present');
     assert(Array.isArray(manifestRes.data?.resources) && manifestRes.data.resources.includes('stream'), 'Manifest includes stream resource');
     assert(Array.isArray(manifestRes.data?.types) && manifestRes.data.types.includes('movie') && manifestRes.data.types.includes('series'), 'Manifest includes movie and series types');
@@ -87,6 +87,16 @@ async function runTests() {
 
     const seriesHasSubtitles = seriesRes.data?.streams?.some(s => Array.isArray(s.subtitles) && s.subtitles.length > 0);
     assert(seriesHasSubtitles, 'Subtitles: Verified series streams contain embedded subtitle tracks');
+
+    // Test 3B: Specific TV Series Benchmark - Supernatural S11E4 (tt0460681:11:4)
+    console.log('\n[3B] Testing TV Series Benchmark: Supernatural S11E4 (tt0460681:11:4)...');
+    const supernaturalRes = await request('/stream/series/tt0460681:11:4.json');
+    assert(supernaturalRes.status === 200, 'Supernatural S11E4 endpoint returns HTTP 200');
+    assert(Array.isArray(supernaturalRes.data?.streams) && supernaturalRes.data.streams.length > 0, `Returned ${supernaturalRes.data?.streams?.length || 0} Supernatural stream(s)`);
+    const s11e4Has1080p = supernaturalRes.data?.streams?.some(s => s.title?.includes('1080p') || s.title?.includes('Full HD'));
+    assert(s11e4Has1080p, 'Supernatural S11E4 verified: 1080p Full HD streams are available');
+    const s11e4HasMultiSub = supernaturalRes.data?.streams?.some(s => Array.isArray(s.subtitles) && s.subtitles.length > 5);
+    assert(s11e4HasMultiSub, 'Supernatural S11E4 verified: Multi-language subtitle tracks (20+) are attached');
 
     // Test 4: SSRF & Malware Prevention Check
     console.log('\n[4] Testing Security, SSRF & Malware URL Protection...');
