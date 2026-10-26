@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GGplay - High-Speed 4K Stremio Addon</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/png" href="/logo.png">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="logo-wrapper">
+        <img class="logo" src="/logo.png" alt="GGplay Logo">
+        <div>
+          <h1>GGplay</h1>
+          <div class="badge">Direct Cloud Video • 4K UHD & 1080p</div>
+        </div>
+      </div>
+      <p class="subtitle">
+        Next-generation direct streaming for Movies and TV Series on Stremio.
+        Pure HTTP & HLS streams with 4K UHD, 1080p, and multi-language subtitles.
+      </p>
+    </header>
+
+    <div class="card action-card">
+      <h2>Install into Stremio</h2>
+      <p>Click below to install directly into Stremio or copy the manifest URL into any Stremio app (Mobile, Desktop, Android TV, Web).</p>
+      
+      <div class="button-group">
+        <a id="btn-install" class="btn btn-primary" href="stremio://127.0.0.1:7000/manifest.json">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+          </svg>
+          Install in Stremio
+        </a>
+
+        <a id="btn-web" class="btn btn-secondary" target="_blank" href="https://web.stremio.com/#/addons">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 14H5V8h14v10z"/>
+          </svg>
+          Open in Stremio Web
+        </a>
+      </div>
+
+      <div class="manifest-box">
+        <label for="manifest-url">Manifest URL:</label>
+        <div class="copy-input-group">
+          <input type="text" id="manifest-url" readonly value="http://127.0.0.1:7000/manifest.json">
+          <button id="btn-copy" class="btn btn-copy" onclick="copyManifest()">Copy</button>
+        </div>
+        <span id="copy-feedback" class="feedback">Copied to clipboard!</span>
+      </div>
+    </div>
+
+    <div class="card tester-card">
+      <h2>Live Stream Inspector</h2>
+      <p>Test resolving streams for any movie or series without needing to launch Stremio:</p>
+
+      <div class="preset-pills">
+        <span class="pill" onclick="setQuery('series', 'tt0903747:1:1')">Breaking Bad S1E1</span>
+        <span class="pill" onclick="setQuery('series', 'tt4574334:1:1')">Stranger Things S1E1</span>
+        <span class="pill" onclick="setQuery('movie', 'tt0111161')">Shawshank Redemption</span>
+        <span class="pill" onclick="setQuery('movie', 'tt1375666')">Inception</span>
+      </div>
+
+      <div class="test-form">
+        <div class="input-field">
+          <label for="content-type">Type:</label>
+          <select id="content-type">
+            <option value="series">Series</option>
+            <option value="movie">Movie</option>
+          </select>
+        </div>
+
+        <div class="input-field grow">
+          <label for="content-id">ID (IMDb / Stremio format):</label>
+          <input type="text" id="content-id" placeholder="e.g. tt0903747:1:1 or tt0111161" value="tt0903747:1:1">
+        </div>
+
+        <button class="btn btn-primary" onclick="testStreams()">Find Streams</button>
+      </div>
+
+      <div id="test-results" class="results-area">
+        <div class="placeholder">Select a preset or enter an IMDb ID to inspect live streams.</div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <div>GGplay Addon • Version 1.0.0</div>
+      <div class="status-indicator"><span class="dot"></span> Online</div>
+    </footer>
+  </div>
+
+  <script>
+    const currentOrigin = window.location.origin;
+    const manifestInput = document.getElementById('manifest-url');
+    const installBtn = document.getElementById('btn-install');
+    const webBtn = document.getElementById('btn-web');
+
+    manifestInput.value = `${currentOrigin}/manifest.json`;
+    installBtn.href = `stremio://${window.location.host}/manifest.json`;
+    webBtn.href = `https://web.stremio.com/#/addons?addon=${encodeURIComponent(`${currentOrigin}/manifest.json`)}`;
+
+    function copyManifest() {
+      manifestInput.select();
+      navigator.clipboard.writeText(manifestInput.value);
+      const feedback = document.getElementById('copy-feedback');
+      feedback.classList.add('visible');
+      setTimeout(() => feedback.classList.remove('visible'), 2500);
+    }
+
+    function setQuery(type, id) {
+      document.getElementById('content-type').value = type;
+      document.getElementById('content-id').value = id;
+      testStreams();
+    }
+
+    async function testStreams() {
+      const type = document.getElementById('content-type').value;
+      const id = document.getElementById('content-id').value.trim();
+      const resultsDiv = document.getElementById('test-results');
+
+      if (!id) return;
+
+      resultsDiv.innerHTML = '<div class="loading">Searching HTTP providers & resolving streams...</div>';
+
+      try {
+        const resp = await fetch(`/stream/${type}/${id}.json`);
+        const data = await resp.json();
+
+        if (!data.streams || data.streams.length === 0) {
+          resultsDiv.innerHTML = '<div class="no-results">No HTTP streams found for this title.</div>';
+          return;
+        }
+
+        let html = `<div class="results-header">Found <strong>${data.streams.length}</strong> direct HTTP stream(s):</div><div class="stream-list">`;
+        data.streams.forEach((stream) => {
+          html += `
+            <div class="stream-item">
+              <div class="stream-info">
+                <div class="stream-provider">${escapeHtml(stream.name || 'GGplay')}</div>
+                <div class="stream-title">${escapeHtml(stream.title || '').replace(/\\n/g, '<br>')}</div>
+              </div>
+              <div class="stream-actions">
+                <a class="btn btn-sm" href="${escapeHtml(stream.url)}" target="_blank">Test Link</a>
+              </div>
+            </div>
+          `;
+        });
+        html += '</div>';
+        resultsDiv.innerHTML = html;
+      } catch (err) {
+        resultsDiv.innerHTML = `<div class="error">Error retrieving streams: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.innerText = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

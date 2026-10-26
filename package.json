@@ -1,0 +1,28 @@
+{
+  "name": "ggplay",
+  "version": "1.0.0",
+  "description": "GGplay Stremio addon for watching series and movies using direct HTTP & HLS streams with 4K and 1080p support.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/test-streams.js"
+  },
+  "keywords": [
+    "stremio",
+    "stremio-addon",
+    "http-streams",
+    "hls",
+    "movies",
+    "series",
+    "4k"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.7.9",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
