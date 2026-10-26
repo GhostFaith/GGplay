@@ -69,16 +69,17 @@ app.get('/manifest.json', (req, res) => {
 app.get('/stream/:type/:id.json', async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'max-age=300, public');
+  res.setHeader('Cache-Control', 'max-age=60, public');
 
   const { type, id } = req.params;
   const serverUrl = getServerBase(req);
+  const bypassCache = req.query.nocache === '1' || req.headers['cache-control']?.includes('no-cache');
 
   try {
     const parsed = parseStremioId(id, type);
     const cacheKey = `stream:${parsed.imdbId}:${parsed.type}:${parsed.season || ''}:${parsed.episode || ''}`;
 
-    const streams = await cache.getOrFetch(cacheKey, async () => {
+    const fetchStreams = async () => {
       // Step 1: Resolve metadata (Title, TMDB ID, Year)
       const meta = await resolveMetadata(parsed.imdbId, parsed.type);
 
@@ -95,7 +96,15 @@ app.get('/stream/:type/:id.json', async (req, res) => {
       });
 
       return foundStreams;
-    }, parseInt(process.env.CACHE_TTL_MS, 10) || 300000);
+    };
+
+    let streams;
+    if (bypassCache) {
+      streams = await fetchStreams();
+      cache.set(cacheKey, streams, 60000);
+    } else {
+      streams = await cache.getOrFetch(cacheKey, fetchStreams, parseInt(process.env.CACHE_TTL_MS, 10) || 120000);
+    }
 
     return res.json({ streams: streams || [] });
   } catch (err) {
