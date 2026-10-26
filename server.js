@@ -8,7 +8,7 @@ const path = require('path');
 const manifest = require('./manifest');
 const { parseStremioId, resolveMetadata } = require('./lib/metadata');
 const { aggregateStreams } = require('./lib/providers');
-const { handlePlaylist, handleKey, handleSegment } = require('./lib/proxy');
+const { handlePlaylist, handleKey, handleSegment, handleSubtitle } = require('./lib/proxy');
 const cache = require('./lib/cache');
 
 const app = express();
@@ -117,7 +117,15 @@ app.get('/hls/segment.ts', async (req, res) => {
   return handleSegment(req, res);
 });
 
-// 4. Status Route
+// 4. Subtitle Proxy Route (Protected with SSRF validation, Referer spoofing, WebVTT headers & CORS)
+app.get('/subtitles.vtt', async (req, res) => {
+  return handleSubtitle(req, res);
+});
+app.options('/subtitles.vtt', async (req, res) => {
+  return handleSubtitle(req, res);
+});
+
+// 5. Status Route
 app.get('/status', (req, res) => {
   res.json({
     status: 'online',
