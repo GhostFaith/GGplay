@@ -1,6 +1,6 @@
 {
   "name": "ggplay",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "GGplay Stremio addon for watching series and movies using direct HTTP & HLS streams with 4K and 1080p support.",
   "main": "server.js",
   "scripts": {
