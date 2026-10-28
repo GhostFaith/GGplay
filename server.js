@@ -15,10 +15,16 @@ const cache = require('./lib/cache');
 const app = express();
 const PORT = parseInt(process.env.PORT, 10) || 7000;
 
-// Resolve server base URL safely (supports local, Vercel, and reverse proxies)
+// Trust reverse proxies (Render, Vercel, Cloudflare) for accurate client IP rate-limiting & HTTPS detection
+app.set('trust proxy', 1);
+
+// Resolve server base URL safely (supports local, Render, Vercel, and reverse proxies)
 function getServerBase(req) {
   if (process.env.SERVER_URL) {
     return process.env.SERVER_URL.replace(/\/$/, '');
+  }
+  if (process.env.RENDER_EXTERNAL_URL) {
+    return process.env.RENDER_EXTERNAL_URL.replace(/\/$/, '');
   }
   // On Vercel, use production URL if present, or deployment URL
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
@@ -26,7 +32,7 @@ function getServerBase(req) {
   const reqHost = req ? req.get('host') : null;
   const rawHost = reqHost || vercelHost || `127.0.0.1:${PORT}`;
   const host = String(rawHost).replace(/[^a-zA-Z0-9\.\-:]/g, '');
-  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https') : Boolean(vercelHost);
+  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https') : Boolean(vercelHost || process.env.RENDER_EXTERNAL_URL);
   const protocol = isHttps ? 'https' : 'http';
   return `${protocol}://${host}`;
 }
