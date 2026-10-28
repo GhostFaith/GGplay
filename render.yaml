@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: ggplay-stremio
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /status
+    envVars:
+      - key: NODE_ENV
+        value: production
