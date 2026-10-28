@@ -46,9 +46,10 @@ async function runTests() {
     // Test 1: Manifest Check
     console.log('\n[1] Testing /manifest.json...');
     const manifestRes = await request('/manifest.json');
+    const pkg = require('../package.json');
     assert(manifestRes.status === 200, 'Manifest returns HTTP 200');
     assert(manifestRes.data?.name === 'GGplay', 'Manifest name is "GGplay"');
-    assert(manifestRes.data?.version === '1.0.1', 'Manifest version is 1.0.1');
+    assert(manifestRes.data?.version === pkg.version, `Manifest version is ${pkg.version}`);
     assert(manifestRes.headers['x-content-type-options'] === 'nosniff', 'Security header: X-Content-Type-Options: nosniff present');
     assert(Array.isArray(manifestRes.data?.resources) && manifestRes.data.resources.includes('stream'), 'Manifest includes stream resource');
     assert(Array.isArray(manifestRes.data?.types) && manifestRes.data.types.includes('movie') && manifestRes.data.types.includes('series'), 'Manifest includes movie and series types');
