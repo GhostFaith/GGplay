@@ -9,6 +9,7 @@ const manifest = require('./manifest');
 const { parseStremioId, resolveMetadata } = require('./lib/metadata');
 const { aggregateStreams } = require('./lib/providers');
 const { handlePlaylist, handleKey, handleSegment, handleSubtitle } = require('./lib/proxy');
+const { createRateLimiter } = require('./lib/security');
 const cache = require('./lib/cache');
 
 const app = express();
@@ -19,12 +20,13 @@ function getServerBase(req) {
   if (process.env.SERVER_URL) {
     return process.env.SERVER_URL.replace(/\/$/, '');
   }
-  const forwardedHost = req ? req.headers['x-forwarded-host'] : null;
-  const standardHost = req ? req.get('host') : null;
-  // Basic validation on host header to avoid host header injection
-  const rawHost = forwardedHost || standardHost || process.env.VERCEL_URL || `127.0.0.1:${PORT}`;
-  const host = rawHost.replace(/[^a-zA-Z0-9\.\-:]/g, '');
-  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https') : Boolean(process.env.VERCEL_URL);
+  // On Vercel, use production URL if present, or deployment URL
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  // Trust req.get('host') parsed by Node.js; never trust unverified raw x-forwarded-host
+  const reqHost = req ? req.get('host') : null;
+  const rawHost = reqHost || vercelHost || `127.0.0.1:${PORT}`;
+  const host = String(rawHost).replace(/[^a-zA-Z0-9\.\-:]/g, '');
+  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https') : Boolean(vercelHost);
   const protocol = isHttps ? 'https' : 'http';
   return `${protocol}://${host}`;
 }
@@ -32,6 +34,22 @@ function getServerBase(req) {
 // Global middlewares
 app.use(cors({ origin: '*' }));
 app.use(express.json());
+
+// In-memory sliding-window rate limiters (protects server from bot floods and scraper DoS)
+const streamRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 40,
+  message: 'Too many stream requests. Please slow down.'
+});
+const proxyRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 180,
+  message: 'Too many proxy requests. Please slow down.'
+});
+
+app.use('/stream/', streamRateLimiter);
+app.use('/hls/', proxyRateLimiter);
+app.use('/subtitles.vtt', proxyRateLimiter);
 
 // Security & Privacy Headers
 app.use((req, res, next) => {
